@@ -25,6 +25,10 @@ spec:
               value: 'production'
             - name: PORT
               value: '5001'
+            - name: JWT_SECRET
+              value: 'cinemora-jwt-secret-production-2026'
+            - name: DATABASE_URL
+              value: 'mysql://root:root@localhost:3306/cinemora'
           resources:
             requests:
               memory: '128Mi'
@@ -46,6 +50,3 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 5
             failureThreshold: 3
-          securityContext:
-            runAsNonRoot: true
-            runAsUser: 1001
