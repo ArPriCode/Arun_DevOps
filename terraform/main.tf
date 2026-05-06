@@ -113,7 +113,14 @@ resource "aws_eks_cluster" "cinemora" {
   }
 
   lifecycle {
-    ignore_changes = [vpc_config]
+    ignore_changes = [
+      vpc_config,
+      bootstrap_self_managed_addons,
+      access_config,
+      kubernetes_network_config,
+      upgrade_policy,
+      version,
+    ]
   }
 }
 
