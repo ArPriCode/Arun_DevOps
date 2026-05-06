@@ -80,7 +80,11 @@ jobs:
       - name: Terraform Apply
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: ./terraform
-        run: terraform apply -auto-approve
+        run: |
+          # Refresh state to sync with actual AWS resources
+          terraform apply -refresh-only -auto-approve || true
+          # Apply any pending changes
+          terraform apply -auto-approve
 
   # ── Phase 3: Container Build ────────────────────────────────────────────────
   phase3-container-build:

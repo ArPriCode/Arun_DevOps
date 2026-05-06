@@ -12,27 +12,6 @@ provider "aws" {
   region = var.aws_region
 }
 
-# ── Import existing resources ────────────────────────────────────────────────
-import {
-  to = aws_s3_bucket.cinemora_artifacts
-  id = "cinemora-artifacts-arun-devops-2026"
-}
-
-import {
-  to = aws_ecr_repository.cinemora_backend
-  id = "cinemora-backend"
-}
-
-import {
-  to = aws_eks_cluster.cinemora
-  id = "cinemora-eks-cluster"
-}
-
-import {
-  to = aws_eks_node_group.cinemora
-  id = "cinemora-eks-cluster:cinemora-nodes"
-}
-
 # ── S3 Bucket ────────────────────────────────────────────────────────────────
 
 resource "aws_s3_bucket" "cinemora_artifacts" {
@@ -42,6 +21,10 @@ resource "aws_s3_bucket" "cinemora_artifacts" {
   tags = {
     Project     = "cinemora"
     Environment = var.environment
+  }
+
+  lifecycle {
+    ignore_changes = [tags]
   }
 }
 
@@ -83,6 +66,10 @@ resource "aws_ecr_repository" "cinemora_backend" {
   tags = {
     Project     = "cinemora"
     Environment = var.environment
+  }
+
+  lifecycle {
+    ignore_changes = [tags]
   }
 }
 
