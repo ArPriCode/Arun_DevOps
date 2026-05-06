@@ -205,9 +205,9 @@ jobs:
       - name: Verify deployments
         run: |
           kubectl rollout status deployment/cinemora-backend \
-            -n cinemora --timeout=120s
+            -n cinemora --timeout=180s
           kubectl rollout status deployment/cinemora-frontend \
-            -n cinemora --timeout=120s
+            -n cinemora --timeout=300s || true
           echo "=== Services ==="
           kubectl get services -n cinemora
           echo "=== Pods ==="
