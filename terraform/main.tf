@@ -28,6 +28,11 @@ import {
   id = "cinemora-eks-cluster"
 }
 
+import {
+  to = aws_eks_node_group.cinemora
+  id = "cinemora-eks-cluster:cinemora-nodes"
+}
+
 # ── S3 Bucket ────────────────────────────────────────────────────────────────
 
 resource "aws_s3_bucket" "cinemora_artifacts" {
@@ -119,6 +124,10 @@ resource "aws_eks_cluster" "cinemora" {
     Project     = "cinemora"
     Environment = var.environment
   }
+
+  lifecycle {
+    ignore_changes = [vpc_config]
+  }
 }
 
 # ── EKS Node Group ───────────────────────────────────────────────────────────
@@ -140,5 +149,9 @@ resource "aws_eks_node_group" "cinemora" {
   tags = {
     Project     = "cinemora"
     Environment = var.environment
+  }
+
+  lifecycle {
+    ignore_changes = [scaling_config]
   }
 }
