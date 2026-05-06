@@ -8,7 +8,8 @@ on:
 
 env:
   AWS_REGION: ${{ secrets.AWS_REGION }}
-  ECR_REPOSITORY: cinemora-backend
+  ECR_REPOSITORY_BACKEND: cinemora-backend
+  ECR_REPOSITORY_FRONTEND: cinemora-frontend
   EKS_CLUSTER_NAME: cinemora-eks-cluster
 
 jobs:
@@ -87,7 +88,8 @@ jobs:
     needs: phase2-terraform
     runs-on: ubuntu-latest
     outputs:
-      image_name: ${{ steps.build-image.outputs.image }}
+      backend_image: ${{ steps.build-backend.outputs.image }}
+      frontend_image: ${{ steps.build-frontend.outputs.image }}
 
     steps:
       - uses: actions/checkout@v4
@@ -104,15 +106,45 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build, tag, and push image to ECR
-        id: build-image
+      - name: Create frontend ECR repo if not exists
+        run: |
+          aws ecr describe-repositories \
+            --repository-names $ECR_REPOSITORY_FRONTEND \
+            --region ${{ secrets.AWS_REGION }} 2>/dev/null || \
+          aws ecr create-repository \
+            --repository-name $ECR_REPOSITORY_FRONTEND \
+            --region ${{ secrets.AWS_REGION }}
+
+      - name: Build and push backend image
+        id: build-backend
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG ./backend
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          docker build \
+            --target production \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest \
+            ./backend
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:latest
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Build and push frontend image
+        id: build-frontend
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build \
+            --target production \
+            --build-arg VITE_API_URL=${{ secrets.VITE_API_URL || 'http://localhost:5001/api' }} \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG \
+            -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest \
+            ./frontend
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest
+          echo "image=$ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG" >> $GITHUB_OUTPUT
 
   # ── Phase 4: Kubernetes Deployment ─────────────────────────────────────────
   phase4-kubernetes-deployment:
@@ -141,20 +173,35 @@ jobs:
             --region ${{ secrets.AWS_REGION }} \
             --name $EKS_CLUSTER_NAME
 
-      - name: Deploy to EKS
+      - name: Deploy backend to EKS
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          FULL_IMAGE_NAME="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-          echo "Deploying image: $FULL_IMAGE_NAME"
-          sed -i "s|<IMAGE_NAME>|$FULL_IMAGE_NAME|g" k8s/deployment.yaml
+          BACKEND_IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY_BACKEND:$IMAGE_TAG"
+          echo "Deploying backend: $BACKEND_IMAGE"
+          sed -i "s|<IMAGE_NAME>|$BACKEND_IMAGE|g" k8s/deployment.yaml
           kubectl apply -f k8s/namespace.yaml
           kubectl apply -f k8s/deployment.yaml
           kubectl apply -f k8s/service.yaml
 
-      - name: Verify deployment
+      - name: Deploy frontend to EKS
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          FRONTEND_IMAGE="$ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG"
+          echo "Deploying frontend: $FRONTEND_IMAGE"
+          sed -i "s|<FRONTEND_IMAGE_NAME>|$FRONTEND_IMAGE|g" k8s/frontend-deployment.yaml
+          kubectl apply -f k8s/frontend-deployment.yaml
+
+      - name: Verify deployments
         run: |
           kubectl rollout status deployment/cinemora-backend \
             -n cinemora --timeout=120s
+          kubectl rollout status deployment/cinemora-frontend \
+            -n cinemora --timeout=120s
+          echo "=== Services ==="
           kubectl get services -n cinemora
+          echo "=== Pods ==="
+          kubectl get pods -n cinemora
