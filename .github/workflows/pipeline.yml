@@ -81,9 +81,12 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: ./terraform
         run: |
-          # Refresh state to sync with actual AWS resources
-          terraform apply -refresh-only -auto-approve || true
-          # Apply any pending changes
+          # Import existing resources into state (idempotent - ok if already imported)
+          terraform import aws_s3_bucket.cinemora_artifacts cinemora-artifacts-arun-devops-2026 2>/dev/null || true
+          terraform import aws_ecr_repository.cinemora_backend cinemora-backend 2>/dev/null || true
+          terraform import aws_eks_cluster.cinemora cinemora-eks-cluster 2>/dev/null || true
+          terraform import aws_eks_node_group.cinemora cinemora-eks-cluster:cinemora-nodes 2>/dev/null || true
+          # Now apply — only creates/updates what's missing
           terraform apply -auto-approve
 
   # ── Phase 3: Container Build ────────────────────────────────────────────────
