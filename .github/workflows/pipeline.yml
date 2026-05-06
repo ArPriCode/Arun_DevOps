@@ -145,7 +145,7 @@ jobs:
         run: |
           docker build \
             --target production \
-            --build-arg VITE_API_URL=${{ secrets.VITE_API_URL || 'http://localhost:5001/api' }} \
+            --build-arg VITE_API_URL=/api \
             -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:$IMAGE_TAG \
             -t $ECR_REGISTRY/$ECR_REPOSITORY_FRONTEND:latest \
             ./frontend
